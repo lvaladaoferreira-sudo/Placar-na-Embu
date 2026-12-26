@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jogo na Embu</title>
+<meta name="claude:search" content="Placar de jogos em família: registra quem jogou e ganhou cada rodada, mostra quem deve para quem e anota os pagamentos. Visual colorido com ícones de jogos.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e8f4ff;--card:#fff;--ink:#1d2657;--soft:#5b648f;--hot:#d92f6a;--sun:#ffd23f;--ok:#14794d;--line:#c5daf0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131838;--card:#1f2650;--ink:#f3f5ff;--soft:#b4bbe0;--ok:#6fdca6;--line:#39427a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#131838;--card:#1f2650;--ink:#f3f5ff;--soft:#b4bbe0;--ok:#6fdca6;--line:#39427a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Fredoka,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 14px 100px}
+h1{margin:0 0 4px;font-size:2rem;text-align:center}
+h2{font-size:1.2rem;margin:20px 0 8px}
+p{color:var(--soft);margin:6px 0}
+.balls{display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+.ball{width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;flex:none;color:#1d2657;font-weight:700;background:radial-gradient(circle,#fff 52%,var(--c) 55%)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px;margin:8px 0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+button,input{font:inherit;color:inherit;border-radius:14px;min-height:44px;border:2px solid var(--line);background:var(--card);padding:6px 14px}
+button{cursor:pointer;font-weight:500}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot)}
+button:disabled{opacity:.45}
+input{width:100%}
+.main{background:var(--hot);border-color:var(--hot);color:#fff;width:100%;min-height:54px;font-size:1.15rem;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 14px 4px 4px;border-radius:40px}
+.on{background:var(--sun);border-color:var(--sun);color:#1d2657}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--card);border-top:2px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;padding:4px;border-color:transparent;font-size:.9rem}
+.money{font-weight:700;font-size:1.25rem}
+#msg{text-align:center;font-weight:500;color:var(--ok);min-height:1.4em}
+[hidden]{display:none!important}
+#pt{display:flex;flex-direction:column}
+#shade{position:fixed;inset:0;background:#0008;z-index:2}
+aside{position:fixed;top:0;bottom:0;left:0;width:250px;z-index:3;background:var(--card);padding:calc(20px + env(safe-area-inset-top,0px)) 12px}
+aside button{width:100%;margin-top:8px;text-align:left}
+.danger{background:#c81e3a;border-color:#c81e3a;color:#fff}
+.out{color:light-dark(#c81e3a,#ff8592)}
+.gone{text-decoration:line-through}
+.party{text-align:center;background:var(--sun);border-color:var(--sun);color:#1d2657;font-size:1.3rem;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<button id="menu" aria-label="Abrir menu">☰</button>
+<div class="balls" aria-hidden="true"><span class="ball" style="--c:#4da3ff">🎲</span><span class="ball" style="--c:#ff5c8a">🃏</span><span class="ball" style="--c:#ffd23f">🎯</span><span class="ball" style="--c:#4cd08c">🎱</span><span class="ball" style="--c:#b084ff">🏆</span></div>
+<h1>Jogo na Embu</h1>
+<p id="where" style="text-align:center">Se esta mensagem não sumir, abra este arquivo no Chrome ou no Safari.</p>
+<div id="msg" role="status"></div>
+<section id="home">
+<h2>1. Quem vai participar?</h2><form id="addh" class="row addp" ><input class="grow" style="width:auto" placeholder="Nome de quem chegou" maxlength="20" aria-label="Nome da pessoa"><button class="on">+ Adicionar</button></form>
+<p>Toque no nome para marcar ou desmarcar.</p><div id="homelist" class="chips"></div>
+<h2><label for="val">2. Valor da rodada (R$)</label></h2><input id="val" inputmode="decimal" value="2,00">
+<p>Cada jogador paga esse valor a quem ganhar.</p>
+<h2>3. O que vamos jogar?</h2>
+<button class="main" data-mode="1">🎲 Placar da Família</button><button class="main" data-mode="2">🃏 Pontinho</button>
+</section>
+<section id="t0" hidden>
+<div class="card row"><div class="grow">Valor da rodada<div class="money" id="vshow"></div></div><button data-mode="0">Alterar</button></div>
+<h2>1. Quem está jogando?</h2><form id="addq" class="row addp" ><input class="grow" style="width:auto" placeholder="Nome de quem chegou" maxlength="20" aria-label="Nome da pessoa"><button class="on">+ Adicionar</button></form><div id="players" class="chips" style="margin-top:8px"></div>
+<h2>2. Quem ganhou?</h2><div id="winners" class="chips"></div><p>Empate? Toque em todos que ganharam.</p>
+<p id="prize" role="status"></p>
+<button class="main" id="save">Salvar rodada</button>
+</section>
+<section id="t1" hidden></section>
+<section id="t2" hidden>
+<h2>Família</h2><input id="find" type="search" placeholder="🔍 Pesquisar nome" aria-label="Pesquisar nome">
+<h2>Cadastrar pessoa</h2><form id="add" class="row addp" ><input class="grow" style="width:auto" placeholder="Nome de quem chegou" maxlength="20" aria-label="Nome da pessoa"><button class="on">+ Adicionar</button></form>
+<div id="family"></div>
+</section>
+<section id="t3" hidden></section>
+<section id="pt" hidden><div id="ptbody"></div><form id="ptadd" class="row addp" ><input class="grow" style="width:auto" placeholder="Nome de quem chegou" maxlength="20" aria-label="Nome da pessoa"><button class="on">+ Adicionar</button></form></section>
+<footer style="text-align:center;margin-top:28px;color:var(--soft);font-weight:500;user-select:none">Criado por Laís Valadão</footer>
+</main>
+<div id="shade" hidden></div>
+<aside id="side" hidden><h2>Jogos</h2><button data-mode="0">🏠 Início</button><button data-mode="1">🎲 Placar da Família</button><button data-mode="2">🃏 Pontinho</button></aside>
+<nav id="nav"></nav>
+<script>
+const $=id=>document.getElementById(id), COL=['#4da3ff','#ff5c8a','#ffd23f','#4cd08c','#b084ff','#ff9f43'];
+let mode=0, setup=false, sure=false;
+const pts={};
+const data={m:{},p:{},g:{},q:{}}, out=new Set(), win=new Set();
+let db=null, ready=false, tab=0, pay=null, leaving=null, armed=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const cents=s=>Math.round(parseFloat(String(s).replace(/\./g,String(s).includes(',')?'':'.').replace(',','.'))*100)||0;
+const list=c=>Object.entries(data[c]).map(([id,v])=>({...v,id})).sort((a,b)=>a.t-b.t);
+const nm=id=>esc(data.p[id]?.name||'?');
+const ball=id=>`<span class="ball" style="--c:${COL[list('p').findIndex(p=>p.id===id)%6]||'#ccc'}">${esc([...(data.p[id]?.name||'?')][0].toUpperCase())}</span>`;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function say(t){$('msg').textContent=t}
+async function put(c,id,v){
+  try{
+    if(db){const d=db.collection(c).doc(id); await (v?d.set(v):d.delete())}
+    if(v)data[c][id]=v; else delete data[c][id];
+    if(!db)localStorage.setItem('bingo',JSON.stringify(data));
+    render(); return true;
+  }catch(e){say('Não consegui salvar. Confira a internet e se você tem permissão para editar.');return false}
+}
+// Saldo por par de pessoas, em centavos
+// pt: true = só Pontinho; sem argumento = só Placar
+function debts(pt){
+  const m={}, add=(a,b,v)=>{if(a===b)return;const k=[a,b].sort().join('|');m[k]=(m[k]||0)+(a<b?v:-v)};
+  if(!pt)list('g').forEach(g=>{const n=g.winners.length;g.players.forEach(p=>g.winners.forEach((w,i)=>add(p,w,Math.floor(g.value/n)+(i<g.value%n?1:0))))});
+  if(pt)list('m').forEach(x=>{if(!x.v)return;const c=state(x).champs,n=c.length;if(n)x.players.forEach(p=>{if(!c.includes(p))c.forEach((w,i)=>add(p,w,Math.floor(x.v/n)+(i<x.v%n?1:0)))})});
+  list('q').filter(q=>!!q.pt===!!pt).forEach(q=>add(q.from,q.to,-q.value));
+  return Object.entries(m).filter(e=>e[1]).map(([k,v])=>{const[a,b]=k.split('|');const key=(pt?'P':'')+k;return v>0?{a,b,v,k:key}:{a:b,b:a,v:-v,k:key}});
+}
+const debtCard=d=>`<div class="card"><div class="row">${ball(d.a)}<div class="grow"><b>${nm(d.a)}</b> deve para <b>${nm(d.b)}</b>${d.k[0]==='P'?' (Pontinho)':''}<div class="money">${money(d.v)}</div></div><button data-a="open" data-id="${d.k}">Pagar</button></div>${pay===d.k?`<p>Quanto foi pago?</p><div class="row"><input id="amt" class="grow" style="width:auto" inputmode="decimal" aria-label="Valor pago" value="${(d.v/100).toFixed(2).replace('.',',')}"><button class="on" data-a="paid" data-id="${d.k}">Confirmar</button></div>`:''}</div>`;
+const chip=(a,p,on)=>`<button class="chip ${on?'on':''}" aria-pressed="${on}" data-a="${a}" data-id="${p.id}">${ball(p.id)}${esc(p.name)}${on?' ✓':''}</button>`;
+const active=()=>list('p').filter(p=>!p.out);
+const playing=()=>active().filter(p=>!out.has(p.id));
+function render(){
+  const typed=$('amt')?.value;
+  const on=playing(), ws=on.filter(p=>win.has(p.id)), ds=debts();
+  $('players').innerHTML=active().map(p=>chip('play',p,!out.has(p.id))).join('')||'<p>Digite um nome acima para começar.</p>';
+  $('winners').innerHTML=on.map(p=>chip('win',p,win.has(p.id))).join('');
+  const v=cents($('val').value);
+  $('prize').textContent=on.length<2?'Marque pelo menos 2 jogadores.':v<=0?'Informe o valor da rodada.':!ws.length?'Toque em quem ganhou para salvar.':`Prêmio: ${money(v*(on.length-1))}${ws.length>1?', dividido':''}`;
+  $('save').textContent=`Salvar rodada ${list('g').length+1}`;
+  $('save').disabled=!ready||on.length<2||!ws.length||v<=0;
+  $('t1').innerHTML=tab!==1?'':'<h2>Quem deve para quem</h2>'+(ds.map(debtCard).join('')||'<div class="card">Tudo quitado. Ninguém deve nada! 🎉</div>');
+  $('family').innerHTML=list('p').filter(p=>norm(p.name).includes(norm($('find').value))).map(p=>{
+    const mine=[...ds,...debts(true)].filter(d=>d.a===p.id||d.b===p.id);
+    const soma=k=>mine.reduce((s,d)=>s+(d[k]===p.id?d.v:0),0), deve=soma('a'), recebe=soma('b');
+    return `<div class="card"><div class="row">${ball(p.id)}<div class="grow"><b>${esc(p.name)}</b><div>${p.out?'Saiu. ':''}${[deve?'Pendente: paga '+money(deve):'',recebe?'Pendente: recebe '+money(recebe)+mine.filter(d=>d.b===p.id).map(d=>`<br> ${nm(d.a)} deve ${money(d.v)}${d.k[0]==='P'?' (Pontinho)':''}`).join(''):''].filter(Boolean).join('<br>')||'Saldo zerado'}</div></div><button data-a="${p.out?'back':'leave'}" data-id="${p.id}">${p.out?'Voltar':'Sair'}</button></div>${leaving===p.id?`<p>${mine.length?'Acerte as contas antes de sair:':'Nada pendente.'}</p>${mine.map(debtCard).join('')}<button data-a="out" data-id="${p.id}">${mine.length?'Sair e deixar pendente':'Confirmar saída'}</button>`:''}</div>`}).join('');
+  const h=[...list('g'),...list('q')].sort((a,b)=>b.t-a.t);
+  $('t3').innerHTML='<h2>Histórico</h2>'+(h.map(x=>`<div class="card row"><div class="grow">${x.winners?`🏆 <b>${x.winners.map(nm).join(' e ')}</b><div>${x.players.length} jogando, ${money(x.value)} cada</div>`:`💸 ${x.pt?'Pontinho: ':''}<b>${nm(x.from)}</b> pagou ${money(x.value)} para <b>${nm(x.to)}</b>`}<p>${new Date(x.t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</p></div><button data-a="del" data-id="${x.id}">${armed===x.id?'Apagar mesmo?':'Apagar'}</button></div>`).join('')||'<p>As rodadas e os pagamentos aparecem aqui.</p>');
+  $('nav').innerHTML=['🎲<br>Jogar','💰<br>Dívidas','👨‍👩‍👧<br>Família','📜<br>Histórico'].map((t,i)=>`<button class="${i===tab?'on':''}" data-a="tab" data-id="${i}">${t}</button>`).join('');
+  [0,1,2,3].forEach(i=>$('t'+i).hidden=mode!==1||i!==tab);
+  $('home').hidden=mode!==0;
+  $('homelist').innerHTML=$('players').innerHTML;
+  $('vshow').textContent=money(v);
+  $('nav').hidden=mode!==1; $('pt').hidden=mode!==2;
+  document.querySelector('h1').textContent=mode===2?'Pontinho':'Jogo na Embu';
+  renderPt();
+  if(typed!==undefined&&$('amt'))$('amt').value=typed;
+}
+let busy=false;
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a],#save'); if(!b||busy||!ready)return;
+  const a=b.dataset.a, id=b.dataset.id; say(''); busy=true;
+  if(a!=='del')armed=null;
+  if(a==='tab'){tab=+id;pay=leaving=null}
+  else if(a==='play'){out.has(id)?out.delete(id):out.add(id);win.delete(id)}
+  else if(a==='win')win.has(id)?win.delete(id):win.add(id);
+  else if(a==='open')pay=pay===id?null:id;
+  else if(a==='leave')leaving=leaving===id?null:id;
+  else if(a==='out'||a==='back'){await put('p',id,{...data.p[id],out:a==='out'});leaving=null}
+  else if(a==='paid'){
+    const d=[...debts(),...debts(true)].find(x=>x.k===id), v=cents($('amt').value);
+    if(!d||v<=0||v>d.v)say('Digite um valor entre R$ 0,01 e o total da dívida.');
+    else if(await put('q',uid(),{from:d.a,to:d.b,value:v,t:Date.now(),...(id[0]==='P'?{pt:1}:{})})){pay=null;say('Pagamento anotado!')}
+  }else if(a==='del'){
+    if(armed!==id)armed=id; else{await put(data.g[id]?'g':'q',id,null);armed=null}
+  }else{
+    const players=playing().map(p=>p.id), winners=players.filter(i=>win.has(i));
+    if(await put('g',uid(),{players,winners,value:cents($('val').value),t:Date.now()})){win.clear();say('Rodada salva 🎉')}
+  }
+  busy=false; render();
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const input=e.target.querySelector('input'), name=input.value.trim();if(!name||!ready||busy)return;
+  const old=list('p').find(p=>norm(p.name)===norm(name)), id=old?old.id:uid();
+  const m=match(), joining=e.target.id==='ptadd'&&m&&!setup&&!state(m).over;
+  if(old&&!old.out&&!joining){out.delete(id);input.value='';if(e.target.id==='ptadd'&&m)setup=true;say(old.name+' já está cadastrado e marcado.');return render()}
+  busy=true;
+  if(await put('p',id,{name:old?old.name:name,t:old?old.t:Date.now(),out:false})){out.delete(id);input.value='';say(name+' entrou!');if(joining)await join(id);else if(e.target.id==='ptadd'&&m)setup=true}
+  busy=false;render();
+});
+$('val').oninput=()=>{try{localStorage.setItem('valor',$('val').value)}catch(e){}render()};
+try{$('val').value=localStorage.getItem('valor')||'2,00'}catch(e){}
+$('find').oninput=render;
+const FRASES=['é o terror do baralho! 🃏','ganhou! Podem pedir revanche, chorar não vale. 😂','sobreviveu a todos. Chamem a televisão! 📺','é campeão! Quem perdeu lava a louça. 🍽️','mostrou quem manda na mesa! 👑','venceu! Dizem que foi sorte, mas é inveja. 😎','fez a limpa! A família exige investigação. 🕵️','levou a melhor. Pode se achar até a próxima! 🏆'];
+const match=()=>list('m').at(-1);
+const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const entry=m=>{const s=state(m);return Math.max(0,...s.alive.map(p=>s.tot[p]))};
+async function join(id){
+  const m=match();if(m.players.includes(id))return say('Essa pessoa já está nesta partida.');
+  const n=entry(m);
+  if(await put('m',m.id,{...data.m[m.id],players:[...m.players,id],rounds:[...m.rounds,{_join:1,[id]:n}]}))say(`${data.p[id].name} entrou com ${n} pontos.`);
+}
+function state(m){
+  const tot=Object.fromEntries(m.players.map(p=>[p,m.rounds.reduce((s,r)=>s+(Number(r[p])||0),0)]));
+  const alive=m.players.filter(p=>tot[p]<100), over=alive.length<=1;
+  const low=Math.min(...Object.values(tot));
+  return {tot,alive,over,champs:!over?[]:alive.length?alive:m.players.filter(p=>tot[p]===low)};
+}
+function renderPt(){
+  const m=match(), isNew=!m||setup, focus=document.activeElement?.dataset?.pts;
+  $('ptadd').hidden=false;
+  $('ptadd').style.order=isNew?-1:0;
+  let h;
+  if(isNew){
+    const sel=active().filter(p=>!out.has(p.id));
+    h='<h2>Quem vai jogar?</h2><p>Toque no nome para incluir ou tirar. Novo nome? Cadastre acima.</p><div class="chips">'+active().map(p=>`<button class="chip ${out.has(p.id)?'':'on'}" aria-pressed="${!out.has(p.id)}" data-k="sel" data-id="${p.id}">${ball(p.id)}${esc(p.name)}</button>`).join('')+`</div><button class="main" data-k="start" ${sel.length<2?'disabled':''}>Começar partida</button>`+(m?'<button data-k="cancel">Voltar à partida</button>':'');
+  }else{
+    const s=state(m);
+    h=s.over?`<div class="card party" role="status">${s.champs.map(nm).join(' e ')} ${s.champs.length>1?'Venceram':'Venceu'}</div>`:`<h2>Rodada ${m.rounds.filter(r=>!r._join).length+1}</h2><p>Preencha os pontos de todos. Só uma pessoa pode anotar 0, e 1 ponto não vale.</p>`;
+    h+=m.players.map(p=>{const t=s.tot[p], out=t>=100, red=!out&&t>80;
+      return `<div class="card row">${ball(p)}<div class="grow"><b class="${out?'out gone':''}">${nm(p)}</b><div class="money ${out?'out':''}">${t} pontos</div>${out?'Eliminado':red?'⚠️ Zona de risco':''}</div>${!out&&!s.over?`<input style="width:80px" inputmode="numeric" data-pts="${p}" aria-label="Pontos de ${nm(p)}" placeholder="pts" value="${esc(pts[p]||'')}">`:''}</div>`}).join('');
+    if(!s.over)h+='<button class="main" data-k="round">Somar rodada</button>';
+    if(m.rounds.length)h+='<p><button data-k="undo">Desfazer último lançamento</button></p>';
+    h+=`<p><button data-k="new">${sure?'Abandonar esta partida?':'Nova partida'}</button></p>`;
+  }
+  if(!isNew&&!state(m).over){
+    const rest=list('p').filter(p=>!p.out&&!m.players.includes(p.id));
+    h+=`<h2>Chegou mais alguém?</h2><p>Entra com ${entry(m)} pontos. Toque no nome ou cadastre abaixo.</p><div class="chips">${rest.map(p=>`<button class="chip" data-k="join" data-id="${p.id}">${ball(p.id)}${esc(p.name)} +</button>`).join('')}</div>`;
+  }
+  if(!isNew){
+    const s=state(m), n=s.champs.length;
+    let c='';
+    if(!m.v)c=`<p>Esta partida está sem valor, então não gera dívida.</p><button data-k="value">Cobrar ${money(cents($('val').value))} de cada um</button>`;
+    else if(!s.over)c=`<b>Valendo ${money(m.v)} por pessoa</b><p>Quem perder paga ao vencedor no fim da partida. Prêmio: ${money(m.v*(m.players.length-1))}.</p>`;
+    else c='<b>Quem paga nesta partida</b>'+m.players.filter(p=>!s.champs.includes(p)).map(p=>s.champs.map((w,i)=>`<p>${nm(p)} deve <b>${money(Math.floor(m.v/n)+(i<m.v%n?1:0))}</b> para <b>${nm(w)}</b></p>`).join('')).join('');
+    const card=`<div class="card">${c}</div>`;
+    h=s.over?h.replace('</div>','</div><button class="main" data-k="new">Nova partida</button>'+card):card+h;
+    if(s.over)h+='<h2>Em aberto no Pontinho</h2>'+(debts(true).map(debtCard).join('')||'<div class="card">Ninguém deve nada.</div>');
+  }
+  const wins={};
+  list('m').forEach(x=>state(x).champs.forEach(p=>wins[p]=(wins[p]||0)+1));
+  const rank=Object.entries(wins).sort((a,b)=>b[1]-a[1]);
+  if(rank.length)h+='<h2>Vitórias</h2>'+rank.map(([p,n])=>`<div class="card row">${ball(p)}<b class="grow">${nm(p)}</b>🏆 ${n}</div>`).join('');
+  const done=list('m').filter(x=>state(x).over).reverse().slice(0,10);
+  if(done.length)h+='<h2>Quem jogou cada partida</h2>'+done.map(x=>{
+    const c=state(x).champs, n=c.length;
+    return `<div class="card"><b>🏆 ${c.map(nm).join(' e ')} venceu${n>1?'ram':''}</b><p>${new Date(x.t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}. ${x.players.length} participaram.${x.v?'':' Sem valor, não gerou dívida.'}</p>`+x.players.filter(p=>!c.includes(p)).map(p=>`<div class="row" style="margin-top:6px">${ball(p)}<span class="grow">${nm(p)}</span>${x.v?`<b>ficou devendo ${money(Math.floor(x.v/n)*n+Math.min(n,x.v%n))}</b>`:''}</div>`).join('')+'</div>';
+  }).join('');
+  $('ptbody').innerHTML=h;
+  if(focus)document.querySelector(`[data-pts="${CSS.escape(focus)}"]`)?.focus();
+}
+const drawer=open=>{$('side').hidden=$('shade').hidden=!open};
+$('menu').onclick=()=>drawer(true);
+$('shade').onclick=()=>drawer(false);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;mode=+b.dataset.mode;tab=0;pay=leaving=null;drawer(false);say('');render();scrollTo(0,0)});
+$('pt').addEventListener('input',e=>{if(e.target.dataset.pts)pts[e.target.dataset.pts]=e.target.value});
+$('ptbody').onclick=async e=>{
+  const b=e.target.closest('[data-k]');if(!b||busy||!ready)return;
+  const k=b.dataset.k, id=b.dataset.id, m=match();busy=true;say('');
+  if(k!=='new')sure=false;
+  const clear=()=>Object.keys(pts).forEach(x=>delete pts[x]);
+  if(k==='value')await put('m',m.id,{...data.m[m.id],v:cents($('val').value)});
+  else if(k==='join')await join(id);
+  else if(k==='sel')out.has(id)?out.delete(id):out.add(id);
+  else if(k==='cancel')setup=false;
+  else if(k==='new'){
+    if(!state(m).over&&m.rounds.length&&!sure)sure=true;
+    else{setup=true;sure=false;clear()}
+  }else if(k==='start'){
+    if(await put('m',uid(),{players:active().filter(p=>!out.has(p.id)).map(p=>p.id),rounds:[],f:0,v:cents($('val').value),t:Date.now()})){setup=false;clear()}
+  }else if(k==='undo'){await put('m',m.id,{...data.m[m.id],rounds:m.rounds.slice(0,-1)})}
+  else if(k==='round'){
+    const alive=state(m).alive, vals=alive.map(p=>(pts[p]||'').trim());
+    const err=vals.some(v=>!v)?'Preencha os pontos de todos os jogadores.':vals.some(v=>!/^\d{1,3}$/.test(v))?'Use só números inteiros.':vals.some(v=>Number(v)===1)?'Erro: não é permitido anotar 1 ponto.':vals.filter(v=>Number(v)===0).length>1?'Erro: só uma pessoa pode anotar 0.':'';
+    if(err){say('⚠️ '+err);$('msg').scrollIntoView({block:'center'})}
+    else{
+      const r=Object.fromEntries(alive.map((p,i)=>[p,Number(vals[i])]));
+      const f=(list('m').length+Math.floor(Math.random()*(FRASES.length-1)))%FRASES.length;
+      if(await put('m',m.id,{...data.m[m.id],rounds:[...m.rounds,r],f}))clear();
+    }
+  }
+  busy=false;render();
+  if(k==='round'&&match()&&state(match()).over)scrollTo(0,0);
+};
+function local(){
+  try{Object.assign(data,JSON.parse(localStorage.getItem('bingo'))||{})}catch(e){}
+  ready=true;$('where').textContent='Salvo somente neste aparelho';render();
+}
+render();
+(async()=>{
+  try{db=window.claude?await claude.use('db'):null}catch(e){}
+  if(!db)return local();
+  const got=new Set();
+  const timer=setTimeout(()=>say('A conexão está demorando…'),10000);
+  ['p','g','q','m'].forEach(c=>db.collection(c).onSnapshot(s=>{
+    data[c]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+    got.add(c);
+    if(got.size===4){clearTimeout(timer);if(!ready)say('');ready=true;$('where').textContent='Placar compartilhado da família'}
+    render();
+  },()=>say('Não consegui carregar o placar.')));
+})();
+</script>
+</body>
+</html>
